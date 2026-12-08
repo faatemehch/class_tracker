@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Tracker</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2433;--muted:#6b7385;--line:#e2e5ec;--accent:#2f5bea;--vip:#b8860b;--prem:#7b3fe4;--eco:#12805c;--bad:#c62828}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{margin:0;font-size:18px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;color:#cfd5e6;border:1px solid #3b4560;padding:7px 14px;border-radius:6px;cursor:pointer;font-size:14px}
+nav button.on{background:#fff;color:var(--ink)}
+main{max-width:1000px;margin:20px auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+h2{margin:0 0 14px;font-size:16px}
+label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}
+input,select,textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);width:100%}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.row>div{flex:1;min-width:140px}
+.date3{display:flex;gap:6px}
+button.btn{background:var(--accent);color:#fff;border:0;padding:9px 18px;border-radius:6px;cursor:pointer;font-size:14px}
+button.btn.sec{background:#e9ecf4;color:var(--ink)}
+button.link{background:none;border:0;color:var(--bad);cursor:pointer;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+.tag{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;color:#fff}
+.tag.vip{background:var(--vip)}.tag.premium{background:var(--prem)}.tag.economy{background:var(--eco)}.tag.gapino{background:#c2410c}.tag.meeting{background:#475569}
+.pres{color:var(--eco);font-weight:600}.abs{color:var(--bad);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--muted);line-height:1.25;display:block}
+.att{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.att label{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);margin:0}
+.att input{width:auto}
+.muted{color:var(--muted);font-size:13px}
+.hide{display:none}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+@media print{header,.noprint{display:none!important}body{background:#fff}.card{border:0;padding:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Class Tracker</h1>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== Jalali calendar (jalaali-js algorithm) ===== */
+//JAL-START
+function div(a,b){return ~~(a/b)}
+function mod(a,b){return a-~~(a/b)*b}
+function jalCal(jy){
+  var breaks=[-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
+  var bl=breaks.length,gy=jy+621,leapJ=-14,jp=breaks[0],jm,jump,leap,leapG,march,n,i;
+  for(i=1;i<bl;i+=1){jm=breaks[i];jump=jm-jp;if(jy<jm)break;leapJ=leapJ+div(jump,33)*8+div(mod(jump,33),4);jp=jm}
+  n=jy-jp;
+  leapJ=leapJ+div(n,33)*8+div(mod(n,33)+3,4);
+  if(mod(jump,33)===4&&jump-n===4)leapJ+=1;
+  leapG=div(gy,4)-div((div(gy,100)+1)*3,4)-150;
+  march=20+leapJ-leapG;
+  if(jump-n<6)n=n-jump+div(jump+4,33)*33;
+  leap=mod(mod(n+1,33)-1,4);
+  if(leap===-1)leap=4;
+  return{leap:leap,gy:gy,march:march};
+}
+function g2d(gy,gm,gd){
+  var d=div((gy+div(gm-8,6)+100100)*1461,4)+div(153*mod(gm+9,12)+2,5)+gd-34840408;
+  d=d-div(div(gy+100100+div(gm-8,6),100)*3,4)+752;
+  return d;
+}
+function d2g(jdn){
+  var j=4*jdn+139361631;
+  j=j+div(div(4*jdn+183187720,146097)*3,4)*4-3908;
+  var i=div(mod(j,1461),4)*5+308;
+  var gd=div(mod(i,153),5)+1,gm=mod(div(i,153),12)+1,gy=div(j,1461)-100100+div(8-gm,6);
+  return{gy:gy,gm:gm,gd:gd};
+}
+function j2d(jy,jm,jd){var r=jalCal(jy);return g2d(r.gy,3,r.march)+(jm-1)*31-div(jm,7)*(jm-7)+jd-1}
+function d2j(jdn){
+  var gy=d2g(jdn).gy,jy=gy-621,r=jalCal(jy),jdn1f=g2d(gy,3,r.march),jm,jd,k;
+  k=jdn-jdn1f;
+  if(k>=0){
+    if(k<=185){jm=1+div(k,31);jd=mod(k,31)+1;return{jy:jy,jm:jm,jd:jd}}
+    k-=186;
+  }else{jy-=1;k+=179;if(r.leap===1)k+=1}
+  jm=7+div(k,30);jd=mod(k,30)+1;
+  return{jy:jy,jm:jm,jd:jd};
+}
+function isLeapJ(jy){return jalCal(jy).leap===0}
+function daysInMonthJ(jy,jm){return jm<=6?31:(jm<=11?30:(isLeapJ(jy)?30:29))}
+//JAL-END
+var MONTHS=['Farvardin','Ordibehesht','Khordad','Tir','Mordad','Shahrivar','Mehr','Aban','Azar','Dey','Bahman','Esfand'];
+var WEEKDAYS=['Shanbe','Yekshanbe','Doshanbe','Seshanbe','Chaharshanbe','Panjshanbe','Jomeh'];
+function todayJ(){var t=new Date();return d2j(g2d(t.getFullYear(),t.getMonth()+1,t.getDate()))}
+function weekdayJ(jy,jm,jd){var g=d2g(j2d(jy,jm,jd));return WEEKDAYS[(new Date(g.gy,g.gm-1,g.gd).getDay()+1)%7]}
+function pad(n){return n<10?'0'+n:''+n}
+function fmt(d){return d.jy+'/'+pad(d.jm)+'/'+pad(d.jd)}
+function keyOf(d){return d.jy*10000+d.jm*100+d.jd}
+
+/* ===== Storage ===== */
+var KEY='classTracker.v1';
+var db={students:[],groups:[],gapinos:[],sessions:[],nextId:1};
+function fixDb(){if(!db.gapinos)db.gapinos=[]}
+function load(){try{var s=localStorage.getItem(KEY);if(s)db=JSON.parse(s)}catch(e){}fixDb()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Could not save in this browser. Use Backup.')}}
+function nid(){return db.nextId++}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2200)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+var TYPES={vip:{label:'VIP',mins:60},premium:{label:'Premium',mins:30},economy:{label:'Economy (group)',mins:60},gapino:{label:'Gapino',mins:60},meeting:{label:"Teachers' meeting",mins:0}};
+var STYPES=['vip','premium','economy']; /* types a student can have (Gapino has no students) */
+function tag(t){return '<span class="tag '+t+'">'+TYPES[t].label.replace(' (group)','')+'</span>'}
+function stu(id){return db.students.find(function(s){return s.id===id})}
+function grp(id){return db.groups.find(function(g){return g.id===id})}
+
+/* ===== UI helpers ===== */
+function dateInput(id,d){
+  var yrs='';for(var y=d.jy-3;y<=d.jy+2;y++)yrs+='<option'+(y===d.jy?' selected':'')+'>'+y+'</option>';
+  var ms=MONTHS.map(function(m,i){return '<option value="'+(i+1)+'"'+(i+1===d.jm?' selected':'')+'>'+(i+1)+' - '+m+'</option>'}).join('');
+  var ds='';for(var k=1;k<=31;k++)ds+='<option'+(k===d.jd?' selected':'')+'>'+k+'</option>';
+  return '<div class="date3"><select id="'+id+'_y">'+yrs+'</select><select id="'+id+'_m">'+ms+'</select><select id="'+id+'_d">'+ds+'</select></div>';
+}
+function readDate(id){
+  var jy=+document.getElementById(id+'_y').value,jm=+document.getElementById(id+'_m').value,jd=+document.getElementById(id+'_d').value;
+  if(jd>daysInMonthJ(jy,jm))return null;
+  return{jy:jy,jm:jm,jd:jd};
+}
+
+/* ===== Views ===== */
+var view='add';
+var TABS=[['add','Add class'],['students','Students'],['groups','Economy groups'],['gapino','Gapino classes'],['report','Monthly record'],['backup','Backup']];
+function render(){
+  document.getElementById('nav').innerHTML=TABS.map(function(t){return '<button class="'+(view===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
+  var app=document.getElementById('app');
+  var top=(editingSid&&(view==='add'||view==='report'))?sessCard():'';
+  app.innerHTML=top+({add:vAdd,students:vStudents,groups:vGroups,gapino:vGapino,report:vReport,backup:vBackup})[view]();
+  if(top&&document.getElementById('se_att'))drawSessAtt();
+  if(view==='add')onTypeChange();
+}
+var editingId=null;
+function go(v){view=v;editingId=null;editingGroup=null;editingSid=null;editingGapino=null;render()}
+
+/* --- Weekly schedule helpers (day 0 = Saturday ... 6 = Friday) --- */
+var editingGroup=null;
+var DAYEN=['Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'];
+function dayIdxJ(d){var g=d2g(j2d(d.jy,d.jm,d.jd));return (new Date(g.gy,g.gm-1,g.gd).getDay()+1)%7}
+function fmtTime(t){if(!t)return '';var p=t.split(':'),h=+p[0],ap=h>=12?'PM':'AM';h=h%12;if(h===0)h=12;return h+':'+p[1]+' '+ap}
+function schedText(sc){return sc&&sc.length?sc.map(function(x){return DAYEN[x.day]+' '+fmtTime(x.time)}).join('<br>'):'<span class="muted">no schedule</span>'}
+function studentSchedText(s){
+  if(s.type==='economy'){var g=s.groupId&&grp(s.groupId);return g?schedText(g.schedule):'<span class="muted">-</span>'}
+  return schedText(s.schedule);
+}
+function defaultSched(type){return type==='vip'?[{day:0,time:''},{day:2,time:''}]:[{day:0,time:''}]}
+function schedRow(x){
+  var opts=DAYEN.map(function(n,i){return '<option value="'+i+'"'+(i===x.day?' selected':'')+'>'+n+'</option>'}).join('');
+  return '<div class="srow" style="display:flex;gap:8px;margin-bottom:6px;max-width:460px"><select class="sc_day">'+opts+'</select><input class="sc_time" type="time" value="'+(x.time||'')+'"><button type="button" class="link" onclick="this.parentNode.remove()">Remove</button></div>';
+}
+function schedWidget(id,sc){
+  return '<div id="'+id+'">'+sc.map(schedRow).join('')+'</div><button type="button" class="btn sec" onclick="addSchedRow(\''+id+'\')">+ Add another day &amp; time</button>';
+}
+function addSchedRow(id){document.getElementById(id).insertAdjacentHTML('beforeend',schedRow({day:0,time:''}))}
+function readSchedChecked(id){
+  var rows=document.querySelectorAll('#'+id+' .srow'),out=[];
+  for(var i=0;i<rows.length;i++){
+    var t=rows[i].querySelector('.sc_time').value;
+    if(!t){toast('Enter a time for every day you added');return null}
+    out.push({day:+rows[i].querySelector('.sc_day').value,time:t});
+  }
+  if(!out.length){toast('Add at least one class day and time');return null}
+  out.sort(function(a,b){return a.day-b.day||(a.time<b.time?-1:1)});
+  return out;
+}
+function sTypeChange(p){
+  var t=document.getElementById(p+'_type').value;
+  document.getElementById(p+'_gw').classList.toggle('hide',t!=='economy');
+  document.getElementById(p+'_scw').classList.toggle('hide',t==='economy');
+  var hint=document.getElementById(p+'_ecohint');if(hint)hint.classList.toggle('hide',t!=='economy');
+  if(t!=='economy'){
+    var box=document.getElementById(p+'_sc'),rows=box.querySelectorAll('.srow'),any=false;
+    for(var i=0;i<rows.length;i++){if(rows[i].querySelector('.sc_time').value)any=true}
+    if(!any)box.innerHTML=defaultSched(t).map(schedRow).join('');
+  }
+}
+
+/* --- Add class --- */
+var addType='vip';
+function vAdd(){
+  return '<div class="card"><h2>Add a class</h2>'+
+  '<div class="row"><div><label>Class type</label><select id="a_type" onchange="addType=this.value;onTypeChange()">'+
+    Object.keys(TYPES).map(function(k){return '<option value="'+k+'"'+(k===addType?' selected':'')+'>'+TYPES[k].label+'</option>'}).join('')+'</select></div>'+
+  '<div><label>Date (Jalali)</label>'+dateInput('a_date',todayJ())+'</div>'+
+  '<div><label>Time</label><input id="a_time" type="time"></div>'+
+  '<div><label>Duration (minutes)</label><input id="a_mins" type="number" min="5" step="5"></div></div>'+
+  '<div id="a_target"></div>'+
+  '<div class="row"><div><label id="a_notelbl">Note (optional)</label><input id="a_note" placeholder="Topic covered, homework..."></div></div>'+
+  '<button class="btn" onclick="saveSession()">Save class</button></div>'+
+  recentList();
+}
+function onTypeChange(){
+  addType=document.getElementById('a_type').value;
+  document.getElementById('a_mins').value=TYPES[addType].mins;
+  /* a teachers' meeting is just a date: hide time and duration for it */
+  var isMeet=addType==='meeting';
+  document.getElementById('a_time').parentNode.classList.toggle('hide',isMeet);
+  document.getElementById('a_mins').parentNode.classList.toggle('hide',isMeet);
+  ['y','m','d'].forEach(function(k){document.getElementById('a_date_'+k).onchange=suggestTime});
+  var box=document.getElementById('a_target'),html='';
+  var nl=document.getElementById('a_notelbl'),ni=document.getElementById('a_note');
+  if(nl)nl.textContent=addType==='gapino'?'Description of this class':'Note (optional)';
+  if(ni)ni.placeholder=addType==='gapino'?'What was covered in this class...':(isMeet?'e.g. meeting topic':'Topic covered, homework...');
+  if(isMeet){
+    box.innerHTML='<p class="muted">Just record the date you took part in the teachers\' meeting. No students are involved.</p>';
+    return;
+  }
+  if(addType==='gapino'){
+    if(!db.gapinos.length){box.innerHTML='<p class="muted">Create a Gapino class first in the "Gapino classes" tab.</p>';return}
+    box.innerHTML='<div class="row"><div><label>Gapino class</label><select id="a_gapino" onchange="suggestTime()">'+db.gapinos.map(function(g){return '<option value="'+g.id+'">'+esc(g.name)+'</option>'}).join('')+'</select></div></div><p class="muted">Open group class: no student names or attendance needed.</p>';
+    suggestTime();return;
+  }
+  if(addType==='economy'){
+    if(!db.groups.length){box.innerHTML='<p class="muted">Create a group first in the "Economy groups" tab.</p>';return}
+    html='<div class="row"><div><label>Group</label><select id="a_group" onchange="drawAtt();suggestTime()">'+db.groups.map(function(g){return '<option value="'+g.id+'">'+esc(g.name)+'</option>'}).join('')+'</select></div></div><label>Attendance</label><div class="att" id="a_att"></div>';
+    box.innerHTML=html;drawAtt();suggestTime();
+  }else{
+    var list=db.students.filter(function(s){return s.type===addType&&s.active!==false});
+    if(!list.length){box.innerHTML='<p class="muted">No active '+TYPES[addType].label+' students yet. Add one in the "Students" tab.</p>';return}
+    box.innerHTML='<div class="row"><div><label>Student</label><select id="a_student" onchange="suggestTime()">'+list.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join('')+'</select></div>'+
+    '<div><label>Student was</label><select id="a_status"><option value="present">Present</option><option value="absent">Absent</option></select></div></div>';
+    suggestTime();
+  }
+}
+function suggestTime(){
+  var d=readDate('a_date'),inp=document.getElementById('a_time');if(!d||!inp)return;
+  var sc=null,g=document.getElementById('a_group'),st=document.getElementById('a_student');
+  var gp=document.getElementById('a_gapino');
+  if(addType==='gapino'){var gx=gp&&gapino(+gp.value);sc=gx&&gx.schedule}
+  else if(addType==='economy'&&g){var gg=grp(+g.value);sc=gg&&gg.schedule}
+  else if(addType!=='economy'&&st){var ss=stu(+st.value);sc=ss&&ss.schedule}
+  inp.value='';
+  var wd=dayIdxJ(d);
+  (sc||[]).some(function(x){if(x.day===wd){inp.value=x.time;return true}return false});
+  if(!inp.value&&sc&&sc.length)inp.value=sc[0].time;
+}
+function drawAtt(){
+  var g=grp(+document.getElementById('a_group').value);
+  var members=db.students.filter(function(s){return s.groupId===g.id&&s.active!==false});
+  document.getElementById('a_att').innerHTML=members.length?members.map(function(s){
+    return '<label><input type="checkbox" data-sid="'+s.id+'" checked> '+esc(s.name)+' <span class="muted">(tick = present)</span></label>'}).join(''):'<p class="muted">This group has no members yet.</p>';
+}
+/* Same student (or group) + same date + same time = duplicate */
+function dupSession(n,skipId){
+  return db.sessions.find(function(o){
+    if(o.id===skipId||o.date!==n.date||(o.time||'')!==(n.time||''))return false;
+    if(n.type==='meeting')return o.type==='meeting';
+    if(n.type==='gapino')return o.type==='gapino'&&o.gapinoId===n.gapinoId;
+    if(n.type==='economy')return o.type==='economy'&&o.groupId===n.groupId;
+    /* VIP and Premium are private classes with the teacher: two of them cannot share a slot,
+       whoever the student is. With no time entered we can only compare the same student. */
+    return (o.type==='vip'||o.type==='premium')&&(!!n.time||o.studentId===n.studentId);
+  });
+}
+function dupMsg(n){
+  var when=fmt(keyToDate(n.date))+(n.time?' at '+fmtTime(n.time):'');
+  if(n.type==='meeting')return 'You already recorded a teachers\' meeting on '+when+'. Edit that record instead.';
+  if(n.type==='gapino')return 'Already recorded: '+((gapino(n.gapinoId)||{}).name||'this Gapino class')+' on '+when+'. Change the date or time, or edit that class.';
+  if(n.type==='economy')return 'Already recorded: '+((grp(n.groupId)||{}).name||'this group')+' on '+when+'. Change the date or time, or edit that class.';
+  var o=dupSession(n,n.id||null);
+  var other=o&&o.studentId!==n.studentId?stu(o.studentId):null;
+  if(o&&o.studentId!==n.studentId)return 'You already have a private class on '+when+' with '+(other?other.name:'another student')+'. Choose a different time.';
+  return 'Already recorded: '+((stu(n.studentId)||{}).name||'this student')+' on '+when+'. Change the date or time, or edit that class.';
+}
+function saveSession(){
+  var date=readDate('a_date');if(!date){toast('That day does not exist in this month');return}
+  var mins=+document.getElementById('a_mins').value;if(!mins&&addType!=='meeting'){toast('Enter the duration');return}
+  var s={id:nid(),date:keyOf(date),type:addType,mins:mins,time:document.getElementById('a_time').value,note:document.getElementById('a_note').value.trim()};
+  if(addType==='meeting'){
+    s.mins=0;s.time='';
+  }else if(addType==='gapino'){
+    var gp=document.getElementById('a_gapino');if(!gp){toast('Create a Gapino class first');return}
+    s.gapinoId=+gp.value;
+  }else if(addType==='economy'){
+    var g=document.getElementById('a_group');if(!g){return}
+    s.groupId=+g.value;s.att={};
+    var boxes=document.querySelectorAll('#a_att input[data-sid]');
+    if(!boxes.length){toast('This group has no members');return}
+    boxes.forEach(function(b){s.att[b.dataset.sid]=b.checked?'present':'absent'});
+  }else{
+    var st=document.getElementById('a_student');if(!st){toast('No student selected');return}
+    s.studentId=+st.value;s.status=document.getElementById('a_status').value;
+  }
+  if(dupSession(s,null)){toast(dupMsg(s));return}
+  db.sessions.push(s);save();toast('Class saved');render();
+}
+function keyToDate(k){return{jy:div(k,10000),jm:div(mod(k,10000),100),jd:mod(k,100)}}
+function sessionWho(s){
+  if(s.type==='meeting')return 'Teachers\' meeting';
+  if(s.type==='gapino'){var gx=gapino(s.gapinoId);return gx?esc(gx.name):'(deleted Gapino class)'}
+  if(s.type==='economy'){var g=grp(s.groupId);return g?esc(g.name):'(deleted group)'}
+  var t=stu(s.studentId);return t?esc(t.name):'(deleted student)';
+}
+function sessionAtt(s){
+  if(s.type==='meeting')return '<span class="pres">Attended</span>';
+  if(s.type==='gapino')return '<span class="muted">Open class</span>';
+  if(s.type==='economy'){
+    return Object.keys(s.att).map(function(id){var t=stu(+id);return esc(t?t.name:'?')+': <span class="'+(s.att[id]==='present'?'pres':'abs')+'">'+(s.att[id]==='present'?'present':'absent')+'</span>'}).join('<br>');
+  }
+  return '<span class="'+(s.status==='present'?'pres':'abs')+'">'+s.status+'</span>';
+}
+function sessionRows(list,withDelete){
+  return list.map(function(s){
+    var d=keyToDate(s.date);
+    return '<tr>'+(withDelete?'<td class="noprint"><input type="checkbox" class="selSes" value="'+s.id+'"></td>':'')+'<td>'+fmt(d)+'<br><span class="muted">'+weekdayJ(d.jy,d.jm,d.jd)+(s.time?' &middot; '+fmtTime(s.time):'')+'</span></td><td>'+tag(s.type)+'</td><td>'+sessionWho(s)+(s.note?'<br><span class="muted">'+esc(s.note)+'</span>':'')+'</td><td>'+(s.type==='meeting'?'-':s.mins+' min')+'</td><td>'+sessionAtt(s)+'</td>'+
+    (withDelete?'<td class="noprint"><button class="link" style="color:var(--accent)" onclick="editSession('+s.id+')">Edit</button> <button class="link" onclick="delSession('+s.id+')">Delete</button></td>':'')+'</tr>'}).join('');
+}
+/* --- Edit an existing class --- */
+var editingSid=null;
+function findSession(id){return db.sessions.find(function(x){return x.id===id})}
+function editSession(id){editingSid=id;render();window.scrollTo(0,0)}
+function cancelSessEdit(){editingSid=null;render()}
+function sessCard(){
+  var s=findSession(editingSid);if(!s)return '';
+  var who='';
+  if(s.type==='meeting'){
+    who='';
+  }else if(s.type==='gapino'){
+    var popts=db.gapinos.map(function(g){return '<option value="'+g.id+'"'+(g.id===s.gapinoId?' selected':'')+'>'+esc(g.name)+'</option>'}).join('');
+    if(!gapino(s.gapinoId))popts='<option value="'+s.gapinoId+'" selected>(deleted Gapino class)</option>'+popts;
+    who='<div><label>Gapino class</label><select id="se_gapino">'+popts+'</select></div>';
+  }else if(s.type==='economy'){
+    var gopts=db.groups.map(function(g){return '<option value="'+g.id+'"'+(g.id===s.groupId?' selected':'')+'>'+esc(g.name)+'</option>'}).join('');
+    if(!grp(s.groupId))gopts='<option value="'+s.groupId+'" selected>(deleted group)</option>'+gopts;
+    who='<div><label>Group</label><select id="se_group" onchange="drawSessAtt()">'+gopts+'</select></div>';
+  }else{
+    var list=db.students.filter(function(t){return (t.type===s.type&&t.active!==false)||t.id===s.studentId});
+    var sopts=list.map(function(t){return '<option value="'+t.id+'"'+(t.id===s.studentId?' selected':'')+'>'+esc(t.name)+'</option>'}).join('');
+    if(!stu(s.studentId))sopts='<option value="'+s.studentId+'" selected>(deleted student)</option>'+sopts;
+    who='<div><label>Student</label><select id="se_student">'+sopts+'</select></div>'+
+        '<div><label>Student was</label><select id="se_status"><option value="present"'+(s.status==='present'?' selected':'')+'>Present</option><option value="absent"'+(s.status==='absent'?' selected':'')+'>Absent</option></select></div>';
+  }
+  return '<div class="card" style="border-color:var(--accent)"><h2>Edit class '+tag(s.type)+'</h2>'+
+  '<div class="row"><div><label>Date (Jalali)</label>'+dateInput('se_date',keyToDate(s.date))+'</div>'+
+  (s.type==='meeting'?'':'<div><label>Time</label><input id="se_time" type="time" value="'+(s.time||'')+'"></div><div><label>Duration (minutes)</label><input id="se_mins" type="number" min="5" step="5" value="'+s.mins+'"></div>')+'</div>'+
+  (who?'<div class="row">'+who+'</div>':'')+
+  (s.type==='economy'?'<label>Attendance</label><div class="att" id="se_att"></div>':'')+
+  '<div class="row"><div><label>'+(s.type==='gapino'?'Description of this class':'Note (optional)')+'</label><input id="se_note" value="'+esc(s.note||'')+'"></div></div>'+
+  '<button class="btn" onclick="saveSessEdit()">Save changes</button> <button class="btn sec" onclick="cancelSessEdit()">Cancel</button></div>';
+}
+function drawSessAtt(){
+  var s=findSession(editingSid),box=document.getElementById('se_att'),gsel=document.getElementById('se_group');
+  if(!s||!box||!gsel)return;
+  var gid=+gsel.value,ids=[];
+  db.students.forEach(function(t){if(t.groupId===gid&&t.active!==false)ids.push(t.id)});
+  if(gid===s.groupId)Object.keys(s.att).forEach(function(k){if(ids.indexOf(+k)<0)ids.push(+k)});
+  box.innerHTML=ids.length?ids.map(function(id){
+    var t=stu(id),st=(gid===s.groupId&&s.att[id])?s.att[id]:'present';
+    return '<label><input type="checkbox" data-sid="'+id+'"'+(st==='present'?' checked':'')+'> '+esc(t?t.name:'(deleted student)')+' <span class="muted">(tick = present)</span></label>'}).join(''):'<p class="muted">This group has no members.</p>';
+}
+function saveSessEdit(){
+  var s=findSession(editingSid);if(!s)return;
+  var date=readDate('se_date');if(!date){toast('That day does not exist in this month');return}
+  var isM=s.type==='meeting';
+  var mins=isM?0:+document.getElementById('se_mins').value;if(!mins&&!isM){toast('Enter the duration');return}
+  var upd={date:keyOf(date),mins:mins,time:isM?'':document.getElementById('se_time').value,note:document.getElementById('se_note').value.trim()};
+  if(s.type==='meeting'){
+    /* date and note only */
+  }else if(s.type==='gapino'){
+    upd.gapinoId=+document.getElementById('se_gapino').value;
+  }else if(s.type==='economy'){
+    var boxes=document.querySelectorAll('#se_att input[data-sid]');
+    if(!boxes.length){toast('This group has no members');return}
+    var att={};boxes.forEach(function(b){att[b.dataset.sid]=b.checked?'present':'absent'});
+    upd.groupId=+document.getElementById('se_group').value;upd.att=att;
+  }else{
+    upd.studentId=+document.getElementById('se_student').value;upd.status=document.getElementById('se_status').value;
+  }
+  var probe=Object.assign({},s,upd);
+  if(dupSession(probe,s.id)){toast(dupMsg(probe));return}
+  Object.assign(s,upd);editingSid=null;save();toast('Class updated');render();
+}
+function recentList(){
+  var list=db.sessions.slice().sort(function(a,b){return b.date-a.date||b.id-a.id}).slice(0,8);
+  if(!list.length)return '';
+  return '<div class="card"><h2>Latest classes <button class="link" onclick="delSelectedSessions()">Delete selected</button></h2><table><tr>'+SESSEL+'<th>Date</th><th>Type</th><th>Student / Group</th><th>Length</th><th>Attendance</th><th></th></tr>'+sessionRows(list,true)+'</table></div>';
+}
+var SESSEL='<th class="noprint" style="width:28px"><input type="checkbox" title="Select all" onclick="selAll(\'selSes\',this.checked)"></th>';
+function selAll(cls,on){document.querySelectorAll('.'+cls).forEach(function(b){b.checked=on})}
+function selectedIds(sel){return Array.prototype.map.call(document.querySelectorAll(sel+':checked'),function(b){return +b.value})}
+function delSelectedSessions(){
+  var ids=selectedIds('.selSes');
+  if(!ids.length){toast('Tick at least one class first');return}
+  if(confirm('Delete '+ids.length+' selected class record'+(ids.length>1?'s':'')+'?')){
+    db.sessions=db.sessions.filter(function(s){return ids.indexOf(s.id)<0});
+    if(editingSid&&ids.indexOf(editingSid)>=0)editingSid=null;
+    save();toast(ids.length+' deleted');render();
+  }
+}
+function delSelectedStudents(type){
+  var ids=selectedIds('.selStu_'+type);
+  if(!ids.length){toast('Tick at least one student first');return}
+  if(confirm('Delete '+ids.length+' selected student'+(ids.length>1?'s':'')+'? Past class records will show "(deleted student)". Consider Deactivate instead.')){
+    db.students=db.students.filter(function(s){return ids.indexOf(s.id)<0});
+    if(editingId&&ids.indexOf(editingId)>=0)editingId=null;
+    save();toast(ids.length+' deleted');render();
+  }
+}
+function delSession(id){if(confirm('Delete this class record?')){db.sessions=db.sessions.filter(function(s){return s.id!==id});save();render()}}
+
+/* --- Students --- */
+function vStudents(){
+  var t=todayJ();
+  var groupsOpt=db.groups.map(function(g){return '<option value="'+g.id+'">'+esc(g.name)+'</option>'}).join('');
+  function studentRow(s){
+    var g=s.type==='economy'?'<select onchange="setGroup('+s.id+',this.value)"><option value="">- no group -</option>'+db.groups.map(function(x){return '<option value="'+x.id+'"'+(s.groupId===x.id?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select>':'';
+    return '<tr><td class="noprint"><input type="checkbox" class="selStu selStu_'+s.type+'" value="'+s.id+'"></td><td>'+esc(s.name)+(s.active===false?' <span class="muted">(inactive)</span>':'')+'</td><td>'+fmt(keyToDate(s.joined))+'</td><td>'+studentSchedText(s)+'</td>'+(s.type==='economy'?'<td>'+g+'</td>':'')+'<td><button class="link" style="color:var(--accent)" onclick="editStudent('+s.id+')">Edit</button> <button class="link" style="color:var(--accent)" onclick="toggleActive('+s.id+')">'+(s.active===false?'Reactivate':'Deactivate')+'</button> <button class="link" onclick="delStudent('+s.id+')">Delete</button></td></tr>'}
+  var sections=STYPES.map(function(k){
+    var list=db.students.filter(function(s){return s.type===k}).sort(function(a,b){
+      return (a.active===false)-(b.active===false)||a.name.localeCompare(b.name)});
+    var head='<tr><th class="noprint" style="width:28px"><input type="checkbox" title="Select all" onclick="selAll(\'selStu_'+k+'\',this.checked)"></th><th>Name</th><th>Joined</th><th>Weekly time(s)</th>'+(k==='economy'?'<th>Group</th>':'')+'<th></th></tr>';
+    return '<div class="card"><h2>'+tag(k)+' students ('+list.length+')'+(list.length?' <button class="link" onclick="delSelectedStudents(\''+k+'\')">Delete selected</button>':'')+'</h2>'+
+      (list.length?'<table>'+head+list.map(studentRow).join('')+'</table>':'<p class="muted">No '+TYPES[k].label.replace(' (group)','')+' students yet.</p>')+'</div>';
+  }).join('');
+  return (editingId&&stu(editingId)?editCard(stu(editingId)):'')+'<div class="card"><h2>Add a new student</h2><div class="row"><div><label>Name</label><input id="s_name"></div>'+
+  '<div><label>Class type</label><select id="s_type" onchange="sTypeChange(\'s\')">'+STYPES.map(function(k){return '<option value="'+k+'">'+TYPES[k].label+'</option>'}).join('')+'</select></div>'+
+  '<div id="s_gw" class="hide"><label>Group</label><select id="s_group"><option value="">- no group -</option>'+groupsOpt+'</select></div>'+
+  '<div><label>Join date (Jalali)</label>'+dateInput('s_join',t)+'</div></div>'+
+  '<div id="s_scw" style="margin-bottom:12px"><label>Weekly class time(s)</label>'+schedWidget('s_sc',defaultSched('vip'))+'</div>'+
+  '<p class="muted hide" id="s_ecohint" style="margin-top:0">Economy students follow their group\'s weekly time (set in the "Economy groups" tab).</p>'+
+  '<button class="btn" onclick="addStudent()">Add student</button></div>'+
+  sections;
+}
+function addStudent(){
+  var name=document.getElementById('s_name').value.trim();if(!name){toast('Enter a name');return}
+  var d=readDate('s_join');if(!d){toast('Invalid date');return}
+  var type=document.getElementById('s_type').value,gv=document.getElementById('s_group').value;
+  var sc=[];if(type!=='economy'){sc=readSchedChecked('s_sc');if(!sc)return}
+  db.students.push({id:nid(),name:name,type:type,joined:keyOf(d),groupId:type==='economy'&&gv?+gv:null,active:true,schedule:sc});
+  save();toast('Student added');render();
+}
+function editCard(s){
+  var types=STYPES.map(function(k){return '<option value="'+k+'"'+(k===s.type?' selected':'')+'>'+TYPES[k].label+'</option>'}).join('');
+  var gopt='<option value="">- no group -</option>'+db.groups.map(function(g){return '<option value="'+g.id+'"'+(s.groupId===g.id?' selected':'')+'>'+esc(g.name)+'</option>'}).join('');
+  return '<div class="card" style="border-color:var(--accent)"><h2>Edit student</h2><div class="row">'+
+  '<div><label>Name</label><input id="e_name" value="'+esc(s.name)+'"></div>'+
+  '<div><label>Class type</label><select id="e_type" onchange="sTypeChange(\'e\')">'+types+'</select></div>'+
+  '<div id="e_gw" class="'+(s.type==='economy'?'':'hide')+'"><label>Group</label><select id="e_group">'+gopt+'</select></div>'+
+  '<div><label>Join date (Jalali)</label>'+dateInput('e_join',keyToDate(s.joined))+'</div>'+
+  '<div><label>Status</label><select id="e_active"><option value="1"'+(s.active===false?'':' selected')+'>Active</option><option value="0"'+(s.active===false?' selected':'')+'>Inactive</option></select></div></div>'+
+  '<div id="e_scw" class="'+(s.type==='economy'?'hide':'')+'" style="margin-bottom:12px"><label>Weekly class time(s)</label>'+schedWidget('e_sc',s.schedule&&s.schedule.length?s.schedule:defaultSched(s.type))+'</div>'+
+  '<p class="muted">Changing the class type only affects future classes. Classes already recorded keep their original type.</p>'+
+  '<button class="btn" onclick="saveStudent()">Save changes</button> <button class="btn sec" onclick="cancelEdit()">Cancel</button></div>';
+}
+function editStudent(id){editingId=id;render();window.scrollTo(0,0)}
+function cancelEdit(){editingId=null;render()}
+function saveStudent(){
+  var s=stu(editingId);if(!s)return;
+  var name=document.getElementById('e_name').value.trim();if(!name){toast('Enter a name');return}
+  var d=readDate('e_join');if(!d){toast('Invalid date');return}
+  var type=document.getElementById('e_type').value,gv=document.getElementById('e_group').value;
+  var sc=[];if(type!=='economy'){sc=readSchedChecked('e_sc');if(!sc)return}
+  s.name=name;s.type=type;s.joined=keyOf(d);s.schedule=sc;
+  s.groupId=type==='economy'&&gv?+gv:null;
+  s.active=document.getElementById('e_active').value==='1';
+  editingId=null;save();toast('Student updated');render();
+}
+function setGroup(id,v){stu(id).groupId=v?+v:null;save();toast('Group updated')}
+function toggleActive(id){var s=stu(id);s.active=s.active===false;save();render()}
+function delStudent(id){if(confirm('Delete this student? Past class records will show "(deleted student)". Consider Deactivate instead.')){db.students=db.students.filter(function(s){return s.id!==id});save();render()}}
+
+/* --- Groups --- */
+function vGroups(){
+  var cards=db.groups.map(function(g){
+    var m=db.students.filter(function(s){return s.groupId===g.id});
+    if(editingGroup===g.id){
+      return '<div class="card" style="border-color:var(--accent)"><h2>Edit group</h2><div class="row"><div><label>Group name</label><input id="ge_name" value="'+esc(g.name)+'"></div></div>'+
+      '<div style="margin-bottom:12px"><label>Weekly class time(s)</label>'+schedWidget('ge_sc',g.schedule&&g.schedule.length?g.schedule:defaultSched('economy'))+'</div>'+
+      '<button class="btn" onclick="saveGroup()">Save changes</button> <button class="btn sec" onclick="editingGroup=null;render()">Cancel</button></div>';
+    }
+    return '<div class="card"><h2><input type="checkbox" class="selGrp" value="'+g.id+'" style="width:auto;margin-right:8px">'+esc(g.name)+' <button class="link" style="color:var(--accent)" onclick="editingGroup='+g.id+';render()">Edit</button> <button class="link" onclick="delGroup('+g.id+')">Delete group</button></h2><p class="muted" style="margin-top:-6px">'+schedText(g.schedule)+'</p>'+(m.length?'<p>'+m.map(function(s){return esc(s.name)+(s.active===false?' <span class="muted">(inactive)</span>':'')}).join(', ')+'</p>':'<p class="muted">No members yet. Assign economy students to this group in the Students tab.</p>')+'</div>'}).join('');
+  return '<div class="card"><h2>New economy group</h2><div class="row"><div><label>Group name</label><input id="g_name" placeholder="e.g. Python - Beginners"></div></div>'+
+  '<div style="margin-bottom:12px"><label>Weekly class time(s)</label>'+schedWidget('g_sc',defaultSched('economy'))+'</div>'+
+  '<button class="btn" onclick="addGroup()">Create group</button></div>'+
+  (db.groups.length?'<div class="card" style="padding:10px 18px"><label style="display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:var(--ink)"><input type="checkbox" style="width:auto" onclick="selAll(\'selGrp\',this.checked)"> Select all groups <button type="button" class="link" style="margin-left:auto" onclick="delSelectedGroups()">Delete selected</button></label></div>':'')+cards;
+}
+function delSelectedGroups(){
+  var ids=selectedIds('.selGrp');
+  if(!ids.length){toast('Tick at least one group first');return}
+  if(confirm('Delete '+ids.length+' selected group'+(ids.length>1?'s':'')+'? Members stay as students without a group.')){
+    db.groups=db.groups.filter(function(g){return ids.indexOf(g.id)<0});
+    db.students.forEach(function(s){if(ids.indexOf(s.groupId)>=0)s.groupId=null});
+    if(ids.indexOf(editingGroup)>=0)editingGroup=null;
+    save();toast(ids.length+' deleted');render();
+  }
+}
+function addGroup(){var n=document.getElementById('g_name').value.trim();if(!n){toast('Enter a group name');return}var sc=readSchedChecked('g_sc');if(!sc)return;db.groups.push({id:nid(),name:n,schedule:sc});save();toast('Group created');render()}
+function saveGroup(){
+  var g=grp(editingGroup);if(!g)return;
+  var n=document.getElementById('ge_name').value.trim();if(!n){toast('Enter a group name');return}
+  var sc=readSchedChecked('ge_sc');if(!sc)return;
+  g.name=n;g.schedule=sc;editingGroup=null;save();toast('Group updated');render();
+}
+function delGroup(id){if(confirm('Delete this group? Members stay as students without a group.')){db.groups=db.groups.filter(function(g){return g.id!==id});db.students.forEach(function(s){if(s.groupId===id)s.groupId=null});save();render()}}
+
+/* --- Gapino classes (open group classes: no students, just a description per class held) --- */
+var editingGapino=null;
+function gapino(id){return db.gapinos.find(function(g){return g.id===id})}
+function vGapino(){
+  var cards=db.gapinos.map(function(g){
+    var n=db.sessions.filter(function(s){return s.type==='gapino'&&s.gapinoId===g.id}).length;
+    if(editingGapino===g.id){
+      return '<div class="card" style="border-color:var(--accent)"><h2>Edit Gapino class</h2><div class="row"><div><label>Class name</label><input id="gpe_name" value="'+esc(g.name)+'"></div></div>'+
+      '<div style="margin-bottom:12px"><label>Weekly class time(s)</label>'+schedWidget('gpe_sc',g.schedule&&g.schedule.length?g.schedule:defaultSched('economy'))+'</div>'+
+      '<button class="btn" onclick="saveGapino()">Save changes</button> <button class="btn sec" onclick="editingGapino=null;render()">Cancel</button></div>';
+    }
+    return '<div class="card"><h2><input type="checkbox" class="selGap" value="'+g.id+'" style="width:auto;margin-right:8px">'+esc(g.name)+' <button class="link" style="color:var(--accent)" onclick="editingGapino='+g.id+';render()">Edit</button> <button class="link" onclick="delGapino('+g.id+')">Delete</button></h2>'+
+      '<p class="muted" style="margin-top:-6px">'+schedText(g.schedule)+'</p><p class="muted">'+n+' class'+(n===1?'':'es')+' recorded</p></div>';
+  }).join('');
+  return '<div class="card"><h2>New Gapino class</h2><p class="muted" style="margin-top:-6px">Open group class: students are not tracked. When it is held, record it in "Add class" with a description.</p>'+
+  '<div class="row"><div><label>Class name</label><input id="gp_name" placeholder="e.g. Gapino - Python"></div></div>'+
+  '<div style="margin-bottom:12px"><label>Weekly class time(s)</label>'+schedWidget('gp_sc',defaultSched('economy'))+'</div>'+
+  '<button class="btn" onclick="addGapino()">Create Gapino class</button></div>'+
+  (db.gapinos.length?'<div class="card" style="padding:10px 18px"><label style="display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:var(--ink)"><input type="checkbox" style="width:auto" onclick="selAll(\'selGap\',this.checked)"> Select all <button type="button" class="link" style="margin-left:auto" onclick="delSelectedGapinos()">Delete selected</button></label></div>':'')+cards;
+}
+function addGapino(){
+  var n=document.getElementById('gp_name').value.trim();if(!n){toast('Enter a class name');return}
+  var sc=readSchedChecked('gp_sc');if(!sc)return;
+  db.gapinos.push({id:nid(),name:n,schedule:sc});save();toast('Gapino class created');render();
+}
+function saveGapino(){
+  var g=gapino(editingGapino);if(!g)return;
+  var n=document.getElementById('gpe_name').value.trim();if(!n){toast('Enter a class name');return}
+  var sc=readSchedChecked('gpe_sc');if(!sc)return;
+  g.name=n;g.schedule=sc;editingGapino=null;save();toast('Gapino class updated');render();
+}
+function delGapino(id){
+  if(confirm('Delete this Gapino class? Classes already recorded stay in your records, shown as "(deleted Gapino class)".')){
+    db.gapinos=db.gapinos.filter(function(g){return g.id!==id});save();render();
+  }
+}
+function delSelectedGapinos(){
+  var ids=selectedIds('.selGap');
+  if(!ids.length){toast('Tick at least one Gapino class first');return}
+  if(confirm('Delete '+ids.length+' selected Gapino class'+(ids.length>1?'es':'')+'? Classes already recorded stay in your records.')){
+    db.gapinos=db.gapinos.filter(function(g){return ids.indexOf(g.id)<0});
+    if(ids.indexOf(editingGapino)>=0)editingGapino=null;
+    save();toast(ids.length+' deleted');render();
+  }
+}
+
+/* --- Monthly report --- */
+var rep=null;
+function vReport(){
+  if(!rep)rep=todayJ();
+  var yrs='';for(var y=rep.jy-4;y<=rep.jy+1;y++)yrs+='<option'+(y===rep.jy?' selected':'')+'>'+y+'</option>';
+  var ms=MONTHS.map(function(m,i){return '<option value="'+(i+1)+'"'+(i+1===rep.jm?' selected':'')+'>'+(i+1)+' - '+m+'</option>'}).join('');
+  var lo=rep.jy*10000+rep.jm*100,hi=lo+99;
+  var list=db.sessions.filter(function(s){return s.date>lo&&s.date<=hi}).sort(function(a,b){return a.date-b.date||a.id-b.id});
+  var tot={vip:0,premium:0,economy:0,gapino:0,meeting:0},mins=0;
+  list.forEach(function(s){tot[s.type]++;mins+=s.mins});
+  // per-student summary
+  var sum={};
+  function bump(id,s,status){var o=sum[id]||(sum[id]={p:0,a:0,m:0});if(status==='present'){o.p++;o.m+=s.mins}else o.a++}
+  list.forEach(function(s){if(s.type==='gapino'||s.type==='meeting')return;if(s.type==='economy'){Object.keys(s.att).forEach(function(id){bump(id,s,s.att[id])})}else bump(s.studentId,s,s.status)});
+  var srows=Object.keys(sum).map(function(id){var t=stu(+id),o=sum[id];return {n:t?t.name:'(deleted)',t:t?t.type:'',o:o}}).sort(function(a,b){return a.n.localeCompare(b.n)}).map(function(r){
+    return '<tr><td>'+esc(r.n)+'</td><td>'+(r.t?tag(r.t):'')+'</td><td class="pres">'+r.o.p+'</td><td class="abs">'+r.o.a+'</td><td>'+r.o.m+' min</td></tr>'}).join('');
+  var title=MONTHS[rep.jm-1]+' '+rep.jy;
+  return '<div class="card noprint"><h2>Choose month</h2><div class="row"><div><label>Year</label><select id="r_y" onchange="setRep()">'+yrs+'</select></div><div><label>Month</label><select id="r_m" onchange="setRep()">'+ms+'</select></div><div style="align-self:end"><button class="btn sec" onclick="window.print()">Print / Save as PDF</button></div></div></div>'+
+  '<h2 style="font-size:20px">Record for '+title+'</h2>'+
+  '<div class="stats"><div class="stat"><b>'+(list.length-tot.meeting)+'</b><span>Total classes</span></div><div class="stat"><b>'+(mins/60).toFixed(1).replace(/\.0$/,'')+' h</b><span>Teaching time</span></div><div class="stat"><b>'+tot.vip+'</b><span>VIP classes</span></div><div class="stat"><b>'+tot.premium+'</b><span>Premium classes</span></div><div class="stat"><b>'+tot.economy+'</b><span>Economy group classes</span></div><div class="stat"><b>'+tot.gapino+'</b><span>Gapino classes</span></div><div class="stat"><b>'+tot.meeting+'</b><span>Teachers\' meetings</span></div></div>'+
+  '<div class="card"><h2>Classes held'+(list.length?' <button class="link noprint" onclick="delSelectedSessions()">Delete selected</button>':'')+'</h2>'+(list.length?'<table><tr>'+SESSEL+'<th>Date</th><th>Type</th><th>Student / Group</th><th>Length</th><th>Attendance</th><th class="noprint"></th></tr>'+sessionRows(list,true)+'</table>':'<p class="muted">No classes recorded for this month.</p>')+'</div>'+
+  (srows?'<div class="card"><h2>Per-student summary</h2><table><tr><th>Student</th><th>Type</th><th>Present</th><th>Absent</th><th>Attended time</th></tr>'+srows+'</table></div>':'');
+}
+function setRep(){rep={jy:+document.getElementById('r_y').value,jm:+document.getElementById('r_m').value,jd:1};render()}
+
+/* --- Backup --- */
+function vBackup(){
+  return '<div class="card"><h2>Backup &amp; restore</h2><p class="muted">Your data is saved inside this browser. Download a backup file regularly, and use it to move your data to another computer.</p>'+
+  '<button class="btn" onclick="exportData()">Download backup</button> '+
+  '<label style="display:inline-block;margin-top:12px" class="btn sec">Restore from backup<input type="file" accept=".json" class="hide" onchange="importData(this.files[0])"></label></div>';
+}
+function exportData(){
+  var t=todayJ(),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));
+  a.download='class-tracker-backup-'+t.jy+pad(t.jm)+pad(t.jd)+'.json';a.click();
+}
+function importData(f){
+  if(!f)return;var r=new FileReader();
+  r.onload=function(){try{var d=JSON.parse(r.result);if(!d.students||!d.sessions)throw 0;if(confirm('Replace all current data with this backup?')){db=d;fixDb();save();toast('Restored');render()}}catch(e){toast('Not a valid backup file')}};
+  r.readAsText(f);
+}
+
+load();render();
+</script>
+</body>
+</html>
